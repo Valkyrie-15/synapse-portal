@@ -71,6 +71,12 @@ export default function ResourceCards({
     );
   }
 
+  // Email-only channels (no portal): open Gmail with a new message to the channel's address(es)
+  const emails = Array.from(new Set(contacts.map((c) => c.email?.trim()).filter((e): e is string => !!e)));
+  const gmailUrl = emails.length
+    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(emails.join(","))}`
+    : "https://mail.google.com/";
+
   const docsByType = documents.reduce<Record<string, Document[]>>((acc, doc) => {
     if (!acc[doc.type]) acc[doc.type] = [];
     acc[doc.type].push(doc);
@@ -87,7 +93,7 @@ export default function ResourceCards({
         <Card
           className="border-2 transition-all duration-200 border-blue-200 bg-gradient-to-r from-blue-50 to-blue-100 hover:border-blue-400 hover:shadow-md cursor-pointer"
           onClick={() => {
-            const dest = portalUrl ?? "https://mail.google.com/";
+            const dest = portalUrl ?? gmailUrl;
             window.open(dest, "_blank", "noopener,noreferrer");
           }}
         >
@@ -104,12 +110,14 @@ export default function ResourceCards({
                 <Badge variant="success" className="text-xs">Active</Badge>
               </div>
               <p className="text-sm text-slate-500 truncate mt-0.5">
-                {portalUrl ? `Open ${insurerName} provider portal` : `${insurerName} communicates via email`}
+                {portalUrl
+                  ? `Open ${insurerName} provider portal`
+                  : emails.length
+                    ? `${insurerName} communicates via email · ${emails.join(", ")}`
+                    : `${insurerName} communicates via email`}
               </p>
             </div>
-            {portalUrl && (
-              <ExternalLink className="w-4 h-4 text-blue-500 flex-shrink-0" />
-            )}
+            <ExternalLink className="w-4 h-4 text-blue-500 flex-shrink-0" />
           </div>
         </Card>
 

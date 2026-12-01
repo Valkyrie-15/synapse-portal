@@ -168,6 +168,38 @@ function Dashboard() {
   const tpaDetail = isSelf ? insurer : tpaFor === tpaId ? tpa : null;
   const tpaLoading = !!tpaId && !isSelf && tpaFor !== tpaId;
 
+  // Standalone TPAs (no insurer): listed on the landing page and opened directly via ?tpa=<id>
+  const [standaloneTpas, setStandaloneTpas] = useState<Insurer[]>([]);
+  useEffect(() => {
+    if (!hospitalId) return;
+    let cancelled = false;
+    fetch(`/api/insurers?hospitalId=${encodeURIComponent(hospitalId)}&kind=TPA`).then(async (res) => {
+      if (!cancelled) setStandaloneTpas(res.ok ? (await res.json()).insurers || [] : []);
+    });
+    return () => { cancelled = true; };
+  }, [hospitalId]);
+  const standaloneId = !insurerId && standaloneTpas.some((t) => t.id === tpaParam) ? tpaParam : "";
+  const [standalone, setStandalone] = useState<InsurerDetail | null>(null);
+  const [standaloneFor, setStandaloneFor] = useState("");
+  useEffect(() => {
+    if (!standaloneId) return;
+    let cancelled = false;
+    fetchDetail(standaloneId).then((data) => {
+      if (cancelled) return;
+      setStandalone(data);
+      setStandaloneFor(standaloneId);
+    });
+    return () => { cancelled = true; };
+  }, [standaloneId]);
+  const standaloneLoading = !!standaloneId && standaloneFor !== standaloneId;
+
+  function goToTpa(id: string) {
+    const params = new URLSearchParams();
+    if (hospitalParam) params.set("hospital", hospitalParam);
+    params.set("tpa", id);
+    router.push(`/dashboard?${params.toString()}`);
+  }
+
   function goTo(nextInsurerId?: string, nextTpaId?: string, nextHospitalId = hospitalParam) {
     const params = new URLSearchParams();
     if (nextHospitalId) params.set("hospital", nextHospitalId);
@@ -234,7 +266,33 @@ function Dashboard() {
               </div>
             )}
 
-            {!insurerId ? (
+            {standaloneId ? (
+              /* Standalone TPA — straight to its portal page */
+              <>
+                <div className="flex items-center gap-2 text-sm mb-6 flex-wrap">
+                  <button onClick={() => goTo()} className="flex items-center gap-1.5 text-slate-500 hover:text-blue-600 transition-colors">
+                    <Building2 className="w-4 h-4" />
+                    <span>Dashboard</span>
+                  </button>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <span className="text-slate-800 font-semibold">{standaloneTpas.find((t) => t.id === standaloneId)?.name}</span>
+                </div>
+                {standaloneLoading || !standalone ? (
+                  <div className="flex items-center justify-center py-20">
+                    <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+                  </div>
+                ) : (
+                  <ResourceCards
+                    portalUrl={standalone.portalUrl}
+                    driveUrl={standalone.driveUrl}
+                    documents={standalone.documents}
+                    contacts={standalone.contacts}
+                    loading={false}
+                    insurerName={standalone.name}
+                  />
+                )}
+              </>
+            ) : !insurerId ? (
               /* Step 1 — select insurer */
               <>
                 <div className="bg-white rounded-xl border border-slate-200 p-5 mb-6 shadow-sm">
@@ -254,6 +312,28 @@ function Dashboard() {
                           {insurers.map((ins) => (
                             <SelectItem key={ins.id} value={ins.id}>
                               {ins.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4 flex-wrap mt-4">
+                    <div className="flex items-center gap-2">
+                      <Network className="w-5 h-5 text-blue-600" />
+                      <label className="font-semibold text-slate-700 whitespace-nowrap">
+                        Select TPA
+                      </label>
+                    </div>
+                    <div className="flex-1 min-w-[260px] max-w-sm">
+                      <Select value="" onValueChange={goToTpa}>
+                        <SelectTrigger className="bg-white text-slate-800 font-medium border-slate-300 h-11">
+                          <SelectValue placeholder={standaloneTpas.length ? "Choose a TPA..." : "No TPAs available"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {standaloneTpas.map((t) => (
+                            <SelectItem key={t.id} value={t.id}>
+                              {t.name}
                             </SelectItem>
                           ))}
                         </SelectContent>

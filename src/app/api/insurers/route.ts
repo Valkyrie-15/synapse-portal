@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   }
 
   const insurers = await db.insurer.findMany({
-    where: { hospitalId, isActive: true, kind: "INSURER" },
+    where: { hospitalId, isActive: true, kind: request.nextUrl.searchParams.get("kind") === "TPA" ? "TPA" : "INSURER" },
     orderBy: { sortOrder: "asc" },
     select: { id: true, name: true, code: true, logoUrl: true },
   });
